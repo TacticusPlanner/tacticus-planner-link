@@ -1,0 +1,18 @@
+[package]
+name = "link-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tacticus Planner Link core: game folder, file allowlist and the 127.0.0.1 endpoint"
+
+[dependencies]
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+time = { version = "0.3", features = ["formatting"] }
+tiny_http = "0.12"
+
+[dev-dependencies]
+tempfile = "3"
