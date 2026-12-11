@@ -67,6 +67,11 @@ jobs:
           node-version: 22
       - run: cargo test -p link-core --locked
       - run: cargo clippy -p tacticus-planner-link --locked -- -D warnings
+      # The cached target/ keeps installers from earlier builds (other version numbers): drop them
+      # so the artifact holds only this build's installer.
+      - name: Remove cached installers
+        shell: pwsh
+        run: Remove-Item -Recurse -Force target/release/bundle -ErrorAction SilentlyContinue
       - run: npx --yes @tauri-apps/cli@^2 build --bundles nsis
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
