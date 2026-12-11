@@ -11,7 +11,7 @@ Tacticus Planner Link is a Windows tray helper that serves the game's local `use
 ## Layout
 
 - `crates/link-core`: game folder resolver (`paths`), file allowlist (`files`), tray texts in English, German, French and Spanish (`i18n`: the Windows display language picks one, English is the fallback; add a language there and to `bundle.windows.nsis.languages`), the endpoint (`server`: 127.0.0.1 only, Origin allowlist, Host check, CORS and Private Network Access preflight). Pure Rust, tested on every OS.
-- `src-tauri`: the Tauri v2 tray app (no window): single instance, start with Windows on by default (first run, announced in a one-time Windows notification), Open Tacticus Planner, Quit. Builds on Windows only (needs the Windows webview); the per-user NSIS installer comes from `tauri build`.
+- `src-tauri`: the Tauri v2 tray app (no window): single instance, start with Windows on by default (first run, announced in a one-time Windows notification), Open Tacticus Planner, Uninstall (installed builds only: runs the NSIS `uninstall.exe` next to the exe, then quits), Quit; the status line rereads the file's write time every 30 s. Icons come from the Tacticus Planner logo (apps `web-app-manifest-512x512.png`; the badge without lettering, `favicon-96x96.png`, for 16-48 px and the tray), plus the installer header and sidebar bitmaps in `src-tauri/icons`. Builds on Windows only (needs the Windows webview); the per-user NSIS installer comes from `tauri build`.
 
 ## Commands
 
@@ -33,4 +33,4 @@ Ports 47823, then 47824, 47825. Origins: `https://new.tacticusplanner.app`, `htt
 
 ## Releasing
 
-Never bump versions or push tags by hand. Run the Release workflow from `main` (Actions tab) with `patch`, `minor` or `major`: `scripts/release/plan-release.mjs` picks the next `vX.Y.Z` from the existing tags (the first `minor` is `v0.1.0`), the workflow tags the commit, stamps that version into `Cargo.toml` (the repo holds `0.0.0`; `tauri.conf.json` has no version), builds the installer and publishes the GitHub Release. A rerun after a failed build resumes the pushed tag. Test the rules with `node --test "scripts/release/*.test.mjs"`. Unsigned during the beta.
+Never bump versions or push tags by hand. Run the Release workflow from `main` (Actions tab) with `patch`, `minor` or `major`: `scripts/release/plan-release.mjs` picks the next `vX.Y.Z` from the existing tags (the first `minor` is `v0.1.0`), the workflow tags the commit, stamps that version into `Cargo.toml` (the repo holds `0.0.0`; `tauri.conf.json` has no version), builds the installer and publishes the GitHub Release with player-facing notes from `scripts/release/release-notes.mjs` (feat/fix squash subjects since the previous tag, plus install/update steps; ci/docs/chore/deps are left out, so write feat/fix PR titles for players). A rerun after a failed build resumes the pushed tag. Test the rules with `node --test "scripts/release/*.test.mjs"`. Unsigned during the beta.

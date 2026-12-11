@@ -18,7 +18,7 @@ Link and its installer speak English, German, French and Spanish, following your
 
 ## Uninstall
 
-Right-click the tray icon and choose **Quit**. Then open Windows **Settings → Apps → Installed apps**, find **Tacticus Planner Link** and choose **Uninstall**. This also removes the start-with-Windows entry.
+Right-click the tray icon and choose **Uninstall**. Or quit Link from the tray, open Windows **Settings → Apps → Installed apps**, find **Tacticus Planner Link** and choose **Uninstall**. Either way also removes the start-with-Windows entry.
 
 ## Privacy
 
