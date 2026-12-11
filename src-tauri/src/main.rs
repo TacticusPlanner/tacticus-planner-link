@@ -114,12 +114,11 @@ fn main() {
                             autostart_toggle.set_checked(launcher.is_enabled().unwrap_or(false));
                     }
                     "uninstall" => {
-                        // The uninstaller copies itself to a temp folder and asks first; Link
-                        // quits so its files aren't in use.
+                        // The uninstaller asks first. Link keeps running so that a cancel
+                        // leaves it in the tray; once the player confirms, the uninstaller's
+                        // PREUNINSTALL hook (windows/hooks.nsh) stops Link before removing files.
                         if let Some(path) = &uninstaller {
-                            if Command::new(path).spawn().is_ok() {
-                                app.exit(0);
-                            }
+                            let _ = Command::new(path).spawn();
                         }
                     }
                     "quit" => app.exit(0),
