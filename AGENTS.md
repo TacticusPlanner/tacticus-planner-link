@@ -10,7 +10,7 @@ Tacticus Planner Link is a Windows tray helper that serves the game's local `use
 
 ## Layout
 
-- `crates/link-core`: game folder resolver (`paths`), file allowlist (`files`), the endpoint (`server`: 127.0.0.1 only, Origin allowlist, Host check, CORS and Private Network Access preflight). Pure Rust, tested on every OS.
+- `crates/link-core`: game folder resolver (`paths`), file allowlist (`files`), tray texts in English, German, French and Spanish (`i18n`: the Windows display language picks one, English is the fallback; add a language there and to `bundle.windows.nsis.languages`), the endpoint (`server`: 127.0.0.1 only, Origin allowlist, Host check, CORS and Private Network Access preflight). Pure Rust, tested on every OS.
 - `src-tauri`: the Tauri v2 tray app (no window): single instance, start with Windows on by default (first run, announced in a one-time Windows notification), Open Tacticus Planner, Quit. Builds on Windows only (needs the Windows webview); the per-user NSIS installer comes from `tauri build`.
 
 ## Commands
