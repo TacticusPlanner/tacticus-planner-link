@@ -2,6 +2,10 @@
 //! follows the Windows display language, falling back to English. The endpoint's own error texts
 //! stay English: only the web app reads them.
 
+use time::format_description::well_known::Rfc3339;
+use time::macros::format_description;
+use time::{OffsetDateTime, UtcOffset};
+
 /// A language Link speaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
@@ -51,6 +55,7 @@ impl Language {
 pub struct Texts {
     pub open_planner: &'static str,
     pub start_with_windows: &'static str,
+    pub uninstall: &'static str,
     pub quit: &'static str,
     pub game_not_found: &'static str,
     game_file_found_at: &'static str,
@@ -61,9 +66,10 @@ pub struct Texts {
 }
 
 impl Texts {
-    /// The tray menu's status line when the game file is there.
-    pub fn game_file_found(&self, modified_at: Option<&str>, port: u16) -> String {
-        match modified_at {
+    /// The tray menu's status line when the game file is there. `when` is already formatted, see
+    /// [`local_time_label`].
+    pub fn game_file_found(&self, when: Option<&str>, port: u16) -> String {
+        match when {
             Some(when) => self
                 .game_file_found_at
                 .replace("{when}", when)
@@ -78,13 +84,34 @@ impl Texts {
     }
 }
 
+/// When the game wrote its file, for the tray menu: the local time ("14:03") when that was today,
+/// else the local date and time ("2026-12-10 14:03"). `None` when `rfc3339` doesn't parse.
+pub fn local_time_label(rfc3339: &str, offset: UtcOffset, now: OffsetDateTime) -> Option<String> {
+    let written = OffsetDateTime::parse(rfc3339, &Rfc3339)
+        .ok()?
+        .to_offset(offset);
+    let label = if written.date() == now.to_offset(offset).date() {
+        written.format(format_description!("[hour]:[minute]"))
+    } else {
+        written.format(format_description!("[year]-[month]-[day] [hour]:[minute]"))
+    };
+    label.ok()
+}
+
+/// [`local_time_label`] in this computer's time zone (UTC when Windows doesn't say).
+pub fn local_time_label_now(rfc3339: &str) -> Option<String> {
+    let offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
+    local_time_label(rfc3339, offset, OffsetDateTime::now_utc())
+}
+
 static EN: Texts = Texts {
     open_planner: "Open Tacticus Planner",
     start_with_windows: "Start with Windows",
+    uninstall: "Uninstall",
     quit: "Quit",
     game_not_found: "Tacticus not found on this PC",
-    game_file_found_at: "Game file found ({when}), port {port}",
-    game_file_found: "Game file found, port {port}",
+    game_file_found_at: "Game file saved: {when} · port {port}",
+    game_file_found: "Game file found · port {port}",
     could_not_start: "Link could not start: {error}",
     first_run_title: "Tacticus Planner Link is running",
     first_run_body: "It lives in the system tray and will start with Windows, so Tacticus Planner \
@@ -94,10 +121,11 @@ can find it when you sync. To turn that off, right-click the tray icon and untic
 static DE: Texts = Texts {
     open_planner: "Tacticus Planner öffnen",
     start_with_windows: "Mit Windows starten",
+    uninstall: "Deinstallieren",
     quit: "Beenden",
     game_not_found: "Tacticus wurde auf diesem PC nicht gefunden",
-    game_file_found_at: "Spieldatei gefunden ({when}), Port {port}",
-    game_file_found: "Spieldatei gefunden, Port {port}",
+    game_file_found_at: "Spieldatei gespeichert: {when} · Port {port}",
+    game_file_found: "Spieldatei gefunden · Port {port}",
     could_not_start: "Link konnte nicht starten: {error}",
     first_run_title: "Tacticus Planner Link läuft",
     first_run_body: "Link sitzt im Infobereich der Taskleiste und startet mit Windows, damit \
@@ -108,10 +136,11 @@ das Symbol und entferne den Haken bei Mit Windows starten.",
 static FR: Texts = Texts {
     open_planner: "Ouvrir Tacticus Planner",
     start_with_windows: "Lancer avec Windows",
+    uninstall: "Désinstaller",
     quit: "Quitter",
     game_not_found: "Tacticus est introuvable sur ce PC",
-    game_file_found_at: "Fichier du jeu trouvé ({when}), port {port}",
-    game_file_found: "Fichier du jeu trouvé, port {port}",
+    game_file_found_at: "Fichier du jeu enregistré : {when} · port {port}",
+    game_file_found: "Fichier du jeu trouvé · port {port}",
     could_not_start: "Link n'a pas pu démarrer : {error}",
     first_run_title: "Tacticus Planner Link est lancé",
     first_run_body: "Link se trouve dans la zone de notification et se lancera avec Windows, pour \
@@ -122,10 +151,11 @@ l'icône et décoche Lancer avec Windows.",
 static ES: Texts = Texts {
     open_planner: "Abrir Tacticus Planner",
     start_with_windows: "Iniciar con Windows",
+    uninstall: "Desinstalar",
     quit: "Salir",
     game_not_found: "No se encontró Tacticus en este PC",
-    game_file_found_at: "Archivo del juego encontrado ({when}), puerto {port}",
-    game_file_found: "Archivo del juego encontrado, puerto {port}",
+    game_file_found_at: "Archivo del juego guardado: {when} · puerto {port}",
+    game_file_found: "Archivo del juego encontrado · puerto {port}",
     could_not_start: "Link no pudo iniciarse: {error}",
     first_run_title: "Tacticus Planner Link se está ejecutando",
     first_run_body: "Link está en la bandeja del sistema y se iniciará con Windows, para que \
@@ -163,17 +193,41 @@ mod tests {
     fn fills_in_the_placeholders() {
         let texts = Language::German.texts();
         assert_eq!(
-            texts.game_file_found(Some("2026-12-11T10:00:00Z"), 47823),
-            "Spieldatei gefunden (2026-12-11T10:00:00Z), Port 47823"
+            texts.game_file_found(Some("14:03"), 47823),
+            "Spieldatei gespeichert: 14:03 · Port 47823"
         );
         assert_eq!(
             texts.game_file_found(None, 47824),
-            "Spieldatei gefunden, Port 47824"
+            "Spieldatei gefunden · Port 47824"
         );
         assert_eq!(
             Language::French.texts().could_not_start("no free port"),
             "Link n'a pas pu démarrer : no free port"
         );
+    }
+
+    #[test]
+    fn labels_the_write_time_in_local_time() {
+        use time::macros::{datetime, offset};
+
+        let kyiv = offset!(+2);
+        let now = datetime!(2026-12-11 12:30 UTC);
+        // Today in Kyiv: time only, shifted from UTC.
+        assert_eq!(
+            local_time_label("2026-12-11T12:03:41.0808409Z", kyiv, now).as_deref(),
+            Some("14:03")
+        );
+        // Yesterday: date and time.
+        assert_eq!(
+            local_time_label("2026-12-10T08:00:00Z", kyiv, now).as_deref(),
+            Some("2026-12-10 10:00")
+        );
+        // 23:30 UTC on Dec 10 is already Dec 11 in Kyiv.
+        assert_eq!(
+            local_time_label("2026-12-10T23:30:00Z", kyiv, now).as_deref(),
+            Some("01:30")
+        );
+        assert_eq!(local_time_label("not a time", kyiv, now), None);
     }
 
     #[test]
@@ -188,6 +242,7 @@ mod tests {
             for text in [
                 texts.open_planner,
                 texts.start_with_windows,
+                texts.uninstall,
                 texts.quit,
                 texts.game_not_found,
                 texts.first_run_title,

@@ -3,12 +3,16 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Mutex;
+use std::thread;
+use std::time::Duration;
 
 use link_core::files::{self, AllowedFile};
-use link_core::i18n::{Language, Texts};
+use link_core::i18n::{self, Language, Texts};
 use link_core::server::{self, RunningServer, ServerConfig};
+use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent};
@@ -18,6 +22,10 @@ use tauri_plugin_opener::OpenerExt;
 
 const PLANNER_URL: &str = "https://new.tacticusplanner.app";
 const FIRST_RUN_MARKER: &str = "first-run-done";
+/// The tray icon: the Tacticus Planner badge without its lettering, which reads better at 16 px.
+const TRAY_ICON: &[u8] = include_bytes!("../icons/tray.png");
+/// How often the status line rereads the game file's write time.
+const STATUS_REFRESH: Duration = Duration::from_secs(30);
 
 /// Keeps the endpoint alive for the app's lifetime.
 struct Endpoint(#[allow(dead_code)] Mutex<Option<RunningServer>>);
@@ -43,6 +51,7 @@ fn main() {
                 Ok(running) => status_line(texts, game_dir.as_deref(), running.port),
                 Err(error) => texts.could_not_start(&error.to_string()),
             };
+            let port = started.as_ref().ok().map(|running| running.port);
             app.manage(Endpoint(Mutex::new(started.ok())));
 
             let status_item = MenuItem::with_id(app, "status", status, false, None::<&str>)?;
@@ -60,14 +69,29 @@ fn main() {
             let separator = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
-                &[
-                    &status_item,
-                    &separator,
-                    &open_item,
-                    &autostart_item,
-                    &quit_item,
-                ],
+                &[&status_item, &separator, &open_item, &autostart_item],
             )?;
+            // Only an installed Link has an uninstaller next to it (not `cargo run`).
+            let uninstaller = uninstaller_path();
+            if uninstaller.is_some() {
+                menu.append(&MenuItem::with_id(
+                    app,
+                    "uninstall",
+                    texts.uninstall,
+                    true,
+                    None::<&str>,
+                )?)?;
+            }
+            menu.append(&quit_item)?;
+
+            // The game rewrites its file when it starts: keep the status line current.
+            if let (Some(port), Some(dir)) = (port, game_dir.clone()) {
+                let status_item = status_item.clone();
+                thread::spawn(move || loop {
+                    thread::sleep(STATUS_REFRESH);
+                    let _ = status_item.set_text(status_line(texts, Some(&dir), port));
+                });
+            }
 
             let autostart_toggle = autostart_item.clone();
             let mut tray = TrayIconBuilder::with_id("link")
@@ -89,11 +113,25 @@ fn main() {
                         let _ =
                             autostart_toggle.set_checked(launcher.is_enabled().unwrap_or(false));
                     }
+                    "uninstall" => {
+                        // The uninstaller copies itself to a temp folder and asks first; Link
+                        // quits so its files aren't in use.
+                        if let Some(path) = &uninstaller {
+                            if Command::new(path).spawn().is_ok() {
+                                app.exit(0);
+                            }
+                        }
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 });
-            if let Some(icon) = app.default_window_icon() {
-                tray = tray.icon(icon.clone());
+            match Image::from_bytes(TRAY_ICON) {
+                Ok(icon) => tray = tray.icon(icon),
+                Err(_) => {
+                    if let Some(icon) = app.default_window_icon() {
+                        tray = tray.icon(icon.clone());
+                    }
+                }
             }
             tray.build(app)?;
             Ok(())
@@ -132,12 +170,27 @@ fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) {
     let _ = std::fs::write(marker, b"");
 }
 
+/// The NSIS uninstaller next to the installed exe, if there is one.
+fn uninstaller_path() -> Option<PathBuf> {
+    let path = std::env::current_exe()
+        .ok()?
+        .parent()?
+        .join("uninstall.exe");
+    path.is_file().then_some(path)
+}
+
 fn status_line(texts: &Texts, game_dir: Option<&Path>, port: u16) -> String {
     let Some(dir) = game_dir else {
         return texts.game_not_found.into();
     };
     match files::file_status(dir, AllowedFile::UserProgression) {
-        Ok(Some(status)) => texts.game_file_found(status.modified_at.as_deref(), port),
+        Ok(Some(status)) => {
+            let when = status
+                .modified_at
+                .as_deref()
+                .and_then(i18n::local_time_label_now);
+            texts.game_file_found(when.as_deref(), port)
+        }
         _ => texts.game_not_found.into(),
     }
 }
