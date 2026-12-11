@@ -21,6 +21,7 @@ cargo clippy -p link-core --all-targets -- -D warnings
 cargo fmt --all
 npx @tauri-apps/cli@^2 build --bundles nsis   # Windows only: installer in target/release/bundle/nsis
 TP_LINK_GAME_DIR=/path/to/folder cargo run -p tacticus-planner-link   # Windows: serve a test folder
+node --test "scripts/release/*.test.mjs"     # release version rules
 ```
 
 ## Endpoint
@@ -32,4 +33,4 @@ Ports 47823, then 47824, 47825. Origins: `https://new.tacticusplanner.app`, `htt
 
 ## Releasing
 
-Bump `version` in `src-tauri/tauri.conf.json` and `Cargo.toml`, merge, then push tag `v<version>`; the Release workflow publishes the installer. Unsigned during the beta.
+Never bump versions or push tags by hand. Run the Release workflow from `main` (Actions tab) with `patch`, `minor` or `major`: `scripts/release/plan-release.mjs` picks the next `vX.Y.Z` from the existing tags (the first `minor` is `v0.1.0`), the workflow tags the commit, stamps that version into `Cargo.toml` (the repo holds `0.0.0`; `tauri.conf.json` has no version), builds the installer and publishes the GitHub Release. A rerun after a failed build resumes the pushed tag. Test the rules with `node --test "scripts/release/*.test.mjs"`. Unsigned during the beta.
