@@ -1,19 +1,86 @@
 name: Release
 
-# Publishes the Windows installer to GitHub Releases when a version tag (v0.1.0) is pushed.
-# Unsigned during the beta; code signing is added before the public release.
+# Cuts and ships a release, like the apps and api Release workflows: run it from main (Actions tab,
+# Run workflow) and pick patch, minor or major. It tags the commit as the next vX.Y.Z, builds the
+# Windows installer with that version, and publishes a GitHub Release with the installer and
+# generated notes. Nobody pushes tags by hand. Unsigned during the beta; code signing is added
+# before the public release.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: patch (fixes), minor (features) or major. The first release must be minor (v0.1.0) or major.
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+      commit:
+        description: Optional commit on main to release. Defaults to the head of main.
+        required: false
+        type: string
+        default: ""
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  tag:
+    name: Tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
+      sha: ${{ steps.version.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The rules live in scripts/release/plan-release.mjs, which has its own tests.
+      - name: Compute version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/compute-version.mjs
+
+      # Annotated and immutable: a published tag is never moved. A rerun after a failed build finds
+      # the tag without a release and resumes it instead of cutting a new version.
+      - name: Create tag
+        if: steps.version.outputs.resume != 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" "$SHA" -m "$TAG"
+          git push origin "refs/tags/$TAG"
+
+  windows:
+    name: Build and publish
+    needs: tag
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
       # rustup ships on the hosted runners, so CI needs no third-party actions.
       - name: Install Rust
         run: |
@@ -22,17 +89,30 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Check the tag matches the app version
+      # The repository holds 0.0.0; the tag decides the version of the app, the installer and the
+      # X-Link-Version header. tauri.conf.json has no version, so Tauri takes this one.
+      - name: Stamp the version
         shell: pwsh
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
         run: |
-          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
-          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match version $version" }
+          $toml = Get-Content Cargo.toml -Raw
+          $stamped = $toml -replace '(?m)^version = "0\.0\.0"', "version = `"$env:VERSION`""
+          if ($stamped -eq $toml) { throw "Cargo.toml has no version = `"0.0.0`" line to stamp" }
+          Set-Content Cargo.toml $stamped -NoNewline
+          cargo update --workspace
       - run: cargo test -p link-core --locked
       - run: npx --yes @tauri-apps/cli@^2 build --bundles nsis
       - name: Publish the release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+          PREVIOUS: ${{ needs.tag.outputs.previous }}
+          SHA: ${{ needs.tag.outputs.sha }}
         run: |
           $installer = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
-          gh release create "${{ github.ref_name }}" $installer.FullName --title "Tacticus Planner Link ${{ github.ref_name }}" --generate-notes
+          $notes = @("--generate-notes")
+          if ($env:PREVIOUS) { $notes += @("--notes-start-tag", $env:PREVIOUS) }
+          gh release create $env:TAG $installer.FullName --verify-tag --title "Tacticus Planner Link $env:TAG" @notes
+          "Released [$env:TAG]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$env:TAG) from ``$env:SHA``." >> $env:GITHUB_STEP_SUMMARY

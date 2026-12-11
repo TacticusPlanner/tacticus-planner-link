@@ -4,7 +4,9 @@ members = ["crates/link-core", "src-tauri"]
 default-members = ["crates/link-core", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+# Local and CI builds are 0.0.0. The Release workflow stamps the released version here before it
+# builds, so the tag (vX.Y.Z) is the only place a version is chosen.
+version = "0.0.0"
 edition = "2021"
 license = "MIT"
 publish = false
