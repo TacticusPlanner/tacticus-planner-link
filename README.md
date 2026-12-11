@@ -14,6 +14,8 @@ A small Windows tray app that hands your Tacticus game file to [Tacticus Planner
 
 Link starts with Windows by default, so the Planner can find it whenever you sync, and says so in a Windows notification the first time it runs. To stop that, right-click the tray icon and untick **Start with Windows**.
 
+Link and its installer speak English, German, French and Spanish, following your Windows display language (English for any other).
+
 ## Uninstall
 
 Right-click the tray icon and choose **Quit**. Then open Windows **Settings → Apps → Installed apps**, find **Tacticus Planner Link** and choose **Uninstall**. This also removes the start-with-Windows entry.

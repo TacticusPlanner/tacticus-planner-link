@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use link_core::files::{self, AllowedFile};
+use link_core::i18n::{Language, Texts};
 use link_core::server::{self, RunningServer, ServerConfig};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -17,9 +18,6 @@ use tauri_plugin_opener::OpenerExt;
 
 const PLANNER_URL: &str = "https://new.tacticusplanner.app";
 const FIRST_RUN_MARKER: &str = "first-run-done";
-const FIRST_RUN_NOTICE: &str = "It lives in the system tray and will start with Windows, so Tacticus \
-Planner can find it when you sync. To turn that off, right-click the tray icon and untick Start with \
-Windows.";
 
 /// Keeps the endpoint alive for the app's lifetime.
 struct Endpoint(#[allow(dead_code)] Mutex<Option<RunningServer>>);
@@ -35,29 +33,30 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            enable_autostart_on_first_run(&handle);
+            // Follows the Windows display language (en, de, fr, es), else English.
+            let texts = Language::from_locales(sys_locale::get_locales()).texts();
+            enable_autostart_on_first_run(&handle, texts);
 
             let game_dir = link_core::paths::game_data_dir();
             let started = server::start(ServerConfig::new(game_dir.clone()));
             let status = match &started {
-                Ok(running) => status_line(game_dir.as_deref(), running.port),
-                Err(error) => format!("Link could not start: {error}"),
+                Ok(running) => status_line(texts, game_dir.as_deref(), running.port),
+                Err(error) => texts.could_not_start(&error.to_string()),
             };
             app.manage(Endpoint(Mutex::new(started.ok())));
 
             let status_item = MenuItem::with_id(app, "status", status, false, None::<&str>)?;
-            let open_item =
-                MenuItem::with_id(app, "open", "Open Tacticus Planner", true, None::<&str>)?;
+            let open_item = MenuItem::with_id(app, "open", texts.open_planner, true, None::<&str>)?;
             let autostart_enabled = handle.autolaunch().is_enabled().unwrap_or(false);
             let autostart_item = CheckMenuItem::with_id(
                 app,
                 "autostart",
-                "Start with Windows",
+                texts.start_with_windows,
                 true,
                 autostart_enabled,
                 None::<&str>,
             )?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", texts.quit, true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
@@ -114,7 +113,7 @@ fn main() {
 /// Start with Windows is on by default: enable it once, on the first run, and respect the player's
 /// choice afterwards. The first run says so in a Windows notification, because the app changes the
 /// player's startup settings (SignPath Foundation: "announce system changes").
-fn enable_autostart_on_first_run(app: &AppHandle) {
+fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) {
     let Ok(dir) = app.path().app_data_dir() else {
         return;
     };
@@ -125,23 +124,20 @@ fn enable_autostart_on_first_run(app: &AppHandle) {
     let _ = app
         .notification()
         .builder()
-        .title("Tacticus Planner Link is running")
-        .body(FIRST_RUN_NOTICE)
+        .title(texts.first_run_title)
+        .body(texts.first_run_body)
         .show();
     let _ = app.autolaunch().enable();
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(marker, b"");
 }
 
-fn status_line(game_dir: Option<&Path>, port: u16) -> String {
+fn status_line(texts: &Texts, game_dir: Option<&Path>, port: u16) -> String {
     let Some(dir) = game_dir else {
-        return "Tacticus not found on this PC".into();
+        return texts.game_not_found.into();
     };
     match files::file_status(dir, AllowedFile::UserProgression) {
-        Ok(Some(status)) => match status.modified_at {
-            Some(modified_at) => format!("Game file found ({modified_at}), port {port}"),
-            None => format!("Game file found, port {port}"),
-        },
-        _ => "Tacticus not found on this PC".into(),
+        Ok(Some(status)) => texts.game_file_found(status.modified_at.as_deref(), port),
+        _ => texts.game_not_found.into(),
     }
 }

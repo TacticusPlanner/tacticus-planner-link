@@ -1,0 +1,209 @@
+//! The tray app's text in the same four languages as the Tacticus Planner web app. The language
+//! follows the Windows display language, falling back to English. The endpoint's own error texts
+//! stay English: only the web app reads them.
+
+/// A language Link speaks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Language {
+    English,
+    German,
+    French,
+    Spanish,
+}
+
+impl Language {
+    /// Picks the first supported language from the system's preferred locales (BCP 47 tags such as
+    /// `de-DE` or `fr`, most preferred first), or English when none is supported.
+    pub fn from_locales<I, S>(locales: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        locales
+            .into_iter()
+            .find_map(|locale| Self::from_locale(locale.as_ref()))
+            .unwrap_or(Self::English)
+    }
+
+    fn from_locale(locale: &str) -> Option<Self> {
+        let primary = locale.split(['-', '_']).next()?.to_ascii_lowercase();
+        match primary.as_str() {
+            "en" => Some(Self::English),
+            "de" => Some(Self::German),
+            "fr" => Some(Self::French),
+            "es" => Some(Self::Spanish),
+            _ => None,
+        }
+    }
+
+    /// The tray app's text in this language.
+    pub fn texts(self) -> &'static Texts {
+        match self {
+            Self::English => &EN,
+            Self::German => &DE,
+            Self::French => &FR,
+            Self::Spanish => &ES,
+        }
+    }
+}
+
+/// Every string the tray app shows. `{when}`, `{port}` and `{error}` are filled in by the methods.
+pub struct Texts {
+    pub open_planner: &'static str,
+    pub start_with_windows: &'static str,
+    pub quit: &'static str,
+    pub game_not_found: &'static str,
+    game_file_found_at: &'static str,
+    game_file_found: &'static str,
+    could_not_start: &'static str,
+    pub first_run_title: &'static str,
+    pub first_run_body: &'static str,
+}
+
+impl Texts {
+    /// The tray menu's status line when the game file is there.
+    pub fn game_file_found(&self, modified_at: Option<&str>, port: u16) -> String {
+        match modified_at {
+            Some(when) => self
+                .game_file_found_at
+                .replace("{when}", when)
+                .replace("{port}", &port.to_string()),
+            None => self.game_file_found.replace("{port}", &port.to_string()),
+        }
+    }
+
+    /// The tray menu's status line when the endpoint could not start.
+    pub fn could_not_start(&self, error: &str) -> String {
+        self.could_not_start.replace("{error}", error)
+    }
+}
+
+static EN: Texts = Texts {
+    open_planner: "Open Tacticus Planner",
+    start_with_windows: "Start with Windows",
+    quit: "Quit",
+    game_not_found: "Tacticus not found on this PC",
+    game_file_found_at: "Game file found ({when}), port {port}",
+    game_file_found: "Game file found, port {port}",
+    could_not_start: "Link could not start: {error}",
+    first_run_title: "Tacticus Planner Link is running",
+    first_run_body: "It lives in the system tray and will start with Windows, so Tacticus Planner \
+can find it when you sync. To turn that off, right-click the tray icon and untick Start with Windows.",
+};
+
+static DE: Texts = Texts {
+    open_planner: "Tacticus Planner öffnen",
+    start_with_windows: "Mit Windows starten",
+    quit: "Beenden",
+    game_not_found: "Tacticus wurde auf diesem PC nicht gefunden",
+    game_file_found_at: "Spieldatei gefunden ({when}), Port {port}",
+    game_file_found: "Spieldatei gefunden, Port {port}",
+    could_not_start: "Link konnte nicht starten: {error}",
+    first_run_title: "Tacticus Planner Link läuft",
+    first_run_body: "Link sitzt im Infobereich der Taskleiste und startet mit Windows, damit \
+Tacticus Planner es beim Synchronisieren findet. Zum Abschalten klicke mit der rechten Maustaste auf \
+das Symbol und entferne den Haken bei Mit Windows starten.",
+};
+
+static FR: Texts = Texts {
+    open_planner: "Ouvrir Tacticus Planner",
+    start_with_windows: "Lancer avec Windows",
+    quit: "Quitter",
+    game_not_found: "Tacticus est introuvable sur ce PC",
+    game_file_found_at: "Fichier du jeu trouvé ({when}), port {port}",
+    game_file_found: "Fichier du jeu trouvé, port {port}",
+    could_not_start: "Link n'a pas pu démarrer : {error}",
+    first_run_title: "Tacticus Planner Link est lancé",
+    first_run_body: "Link se trouve dans la zone de notification et se lancera avec Windows, pour \
+que Tacticus Planner le trouve quand tu synchronises. Pour désactiver cela, fais un clic droit sur \
+l'icône et décoche Lancer avec Windows.",
+};
+
+static ES: Texts = Texts {
+    open_planner: "Abrir Tacticus Planner",
+    start_with_windows: "Iniciar con Windows",
+    quit: "Salir",
+    game_not_found: "No se encontró Tacticus en este PC",
+    game_file_found_at: "Archivo del juego encontrado ({when}), puerto {port}",
+    game_file_found: "Archivo del juego encontrado, puerto {port}",
+    could_not_start: "Link no pudo iniciarse: {error}",
+    first_run_title: "Tacticus Planner Link se está ejecutando",
+    first_run_body: "Link está en la bandeja del sistema y se iniciará con Windows, para que \
+Tacticus Planner lo encuentre cuando sincronices. Para desactivarlo, haz clic derecho en el icono y \
+desmarca Iniciar con Windows.",
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_the_first_supported_system_language() {
+        assert_eq!(Language::from_locales(["de-DE"]), Language::German);
+        assert_eq!(Language::from_locales(["fr-CA", "en-US"]), Language::French);
+        assert_eq!(Language::from_locales(["es_MX"]), Language::Spanish);
+        assert_eq!(Language::from_locales(["uk-UA", "de-AT"]), Language::German);
+        assert_eq!(Language::from_locales(["EN-gb"]), Language::English);
+    }
+
+    #[test]
+    fn falls_back_to_english() {
+        assert_eq!(
+            Language::from_locales(["uk-UA", "pl-PL"]),
+            Language::English
+        );
+        assert_eq!(
+            Language::from_locales(Vec::<String>::new()),
+            Language::English
+        );
+        assert_eq!(Language::from_locales([""]), Language::English);
+    }
+
+    #[test]
+    fn fills_in_the_placeholders() {
+        let texts = Language::German.texts();
+        assert_eq!(
+            texts.game_file_found(Some("2026-12-11T10:00:00Z"), 47823),
+            "Spieldatei gefunden (2026-12-11T10:00:00Z), Port 47823"
+        );
+        assert_eq!(
+            texts.game_file_found(None, 47824),
+            "Spieldatei gefunden, Port 47824"
+        );
+        assert_eq!(
+            Language::French.texts().could_not_start("no free port"),
+            "Link n'a pas pu démarrer : no free port"
+        );
+    }
+
+    #[test]
+    fn every_language_has_every_text() {
+        for language in [
+            Language::English,
+            Language::German,
+            Language::French,
+            Language::Spanish,
+        ] {
+            let texts = language.texts();
+            for text in [
+                texts.open_planner,
+                texts.start_with_windows,
+                texts.quit,
+                texts.game_not_found,
+                texts.first_run_title,
+                texts.first_run_body,
+            ] {
+                assert!(!text.trim().is_empty(), "{language:?}");
+            }
+            assert!(texts.game_file_found_at.contains("{when}"), "{language:?}");
+            assert!(texts.game_file_found_at.contains("{port}"), "{language:?}");
+            assert!(texts.game_file_found.contains("{port}"), "{language:?}");
+            assert!(texts.could_not_start.contains("{error}"), "{language:?}");
+            // The notice names the menu item, so the two must match.
+            assert!(
+                texts.first_run_body.contains(texts.start_with_windows),
+                "{language:?}"
+            );
+        }
+    }
+}
