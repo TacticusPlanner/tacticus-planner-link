@@ -10,6 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 use link_core::files::{self, AllowedFile};
+use link_core::game_version;
 use link_core::i18n::{self, Language, Texts};
 use link_core::server::{self, RunningServer, ServerConfig};
 use tauri::image::Image;
@@ -78,6 +79,13 @@ fn main() {
                 false,
                 None::<&str>,
             )?;
+            let game_version_item = MenuItem::with_id(
+                app,
+                "game-version",
+                game_version_line(texts, game_dir.as_deref()),
+                false,
+                None::<&str>,
+            )?;
             let open_item = MenuItem::with_id(app, "open", texts.open_planner, true, None::<&str>)?;
             let updates_item =
                 MenuItem::with_id(app, "updates", texts.check_for_updates, true, None::<&str>)?;
@@ -96,6 +104,7 @@ fn main() {
                 app,
                 &[
                     &status_item,
+                    &game_version_item,
                     &version_item,
                     &separator,
                     &open_item,
@@ -119,9 +128,11 @@ fn main() {
             // The game rewrites its file when it starts: keep the status line current.
             if let (Some(port), Some(dir)) = (port, game_dir.clone()) {
                 let status_item = status_item.clone();
+                let game_version_item = game_version_item.clone();
                 thread::spawn(move || loop {
                     thread::sleep(STATUS_REFRESH);
                     let _ = status_item.set_text(status_line(texts, Some(&dir), port));
+                    let _ = game_version_item.set_text(game_version_line(texts, Some(&dir)));
                 });
             }
 
@@ -228,6 +239,14 @@ fn uninstaller_path() -> Option<PathBuf> {
         .parent()?
         .join("uninstall.exe");
     path.is_file().then_some(path)
+}
+
+/// "Game version 1.44.648.3152", read from the game's analytics queue (see `link_core::game_version`).
+fn game_version_line(texts: &Texts, game_dir: Option<&Path>) -> String {
+    match game_dir.and_then(game_version::game_version) {
+        Some(version) => texts.game_version(&version),
+        None => texts.game_version_unknown.into(),
+    }
 }
 
 fn status_line(texts: &Texts, game_dir: Option<&Path>, port: u16) -> String {
