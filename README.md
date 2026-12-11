@@ -9,7 +9,7 @@ A small Windows tray app that hands your Tacticus game file to [Tacticus Planner
 ## Download and install
 
 1. Download the installer (`.exe`) from the [latest release](https://github.com/TacticusPlanner/tacticus-planner-link/releases/latest). It needs Windows 10 or 11 and installs for your user only, without admin rights.
-2. Run it. Link starts in the system tray.
+2. Run it. Link starts in the system tray. Whenever you start it yourself, from the Start menu or Windows search, a notification says it is running; if you don't see its icon, click the ^ arrow next to the clock.
 3. Open the Link dialog in Tacticus Planner and click **Sync progress**.
 
 Link starts with Windows by default, so the Planner can find it whenever you sync, and says so in a Windows notification the first time it runs. To stop that, right-click the tray icon and untick **Start with Windows**.
@@ -18,7 +18,7 @@ Link and its installer speak English, German, French and Spanish, following your
 
 ## Uninstall
 
-Right-click the tray icon and choose **Uninstall**. Or quit Link from the tray, open Windows **Settings → Apps → Installed apps**, find **Tacticus Planner Link** and choose **Uninstall**. Either way also removes the start-with-Windows entry.
+Right-click the tray icon and choose **Uninstall**. Or open Windows **Settings → Apps → Installed apps**, find **Tacticus Planner Link** and choose **Uninstall**. Either way also removes the start-with-Windows entry.
 
 ## Privacy
 

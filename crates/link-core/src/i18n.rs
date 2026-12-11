@@ -63,6 +63,9 @@ pub struct Texts {
     could_not_start: &'static str,
     pub first_run_title: &'static str,
     pub first_run_body: &'static str,
+    /// The notice when the player starts Link themselves after the first run, or starts it again
+    /// while it already runs: Link has no window, so this is the only sign that it is there.
+    pub running_body: &'static str,
 }
 
 impl Texts {
@@ -116,6 +119,7 @@ static EN: Texts = Texts {
     first_run_title: "Tacticus Planner Link is running",
     first_run_body: "It lives in the system tray and will start with Windows, so Tacticus Planner \
 can find it when you sync. To turn that off, right-click the tray icon and untick Start with Windows.",
+    running_body: "It's in the system tray. If you don't see its icon, click the ^ arrow next to the clock.",
 };
 
 static DE: Texts = Texts {
@@ -131,6 +135,7 @@ static DE: Texts = Texts {
     first_run_body: "Link sitzt im Infobereich der Taskleiste und startet mit Windows, damit \
 Tacticus Planner es beim Synchronisieren findet. Zum Abschalten klicke mit der rechten Maustaste auf \
 das Symbol und entferne den Haken bei Mit Windows starten.",
+    running_body: "Link sitzt im Infobereich der Taskleiste. Siehst du das Symbol nicht, klicke auf den Pfeil ^ neben der Uhr.",
 };
 
 static FR: Texts = Texts {
@@ -146,6 +151,7 @@ static FR: Texts = Texts {
     first_run_body: "Link se trouve dans la zone de notification et se lancera avec Windows, pour \
 que Tacticus Planner le trouve quand tu synchronises. Pour désactiver cela, fais un clic droit sur \
 l'icône et décoche Lancer avec Windows.",
+    running_body: "Link se trouve dans la zone de notification. Si tu ne vois pas son icône, clique sur la flèche ^ à côté de l'horloge.",
 };
 
 static ES: Texts = Texts {
@@ -161,6 +167,7 @@ static ES: Texts = Texts {
     first_run_body: "Link está en la bandeja del sistema y se iniciará con Windows, para que \
 Tacticus Planner lo encuentre cuando sincronices. Para desactivarlo, haz clic derecho en el icono y \
 desmarca Iniciar con Windows.",
+    running_body: "Link está en la bandeja del sistema. Si no ves su icono, haz clic en la flecha ^ junto al reloj.",
 };
 
 #[cfg(test)]
@@ -247,6 +254,7 @@ mod tests {
                 texts.game_not_found,
                 texts.first_run_title,
                 texts.first_run_body,
+                texts.running_body,
             ] {
                 assert!(!text.trim().is_empty(), "{language:?}");
             }
