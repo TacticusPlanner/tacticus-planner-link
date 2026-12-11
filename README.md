@@ -12,7 +12,7 @@ A small Windows tray app that hands your Tacticus game file to [Tacticus Planner
 2. Run it. Link starts in the system tray.
 3. Open the Link dialog in Tacticus Planner and click **Sync progress**.
 
-Link starts with Windows by default, so the Planner can find it whenever you sync. To stop that, right-click the tray icon and untick **Start with Windows**.
+Link starts with Windows by default, so the Planner can find it whenever you sync, and says so in a Windows notification the first time it runs. To stop that, right-click the tray icon and untick **Start with Windows**.
 
 ## Uninstall
 
