@@ -4,9 +4,9 @@ Tacticus Planner Link is a Windows tray helper that serves the game's local `use
 
 ## Hard rules
 
-- Never read, open, hash or serve `live-loki_user_data.json` (the game's credentials). `files::allowed_path` refuses it and tests cover it. Never add a route that takes a path.
+- Link serves only the files in the `files::AllowedFile` allowlist, and routes map to its entries, never to a path from the request. Never add `live-loki_user_data.json` (the game's credentials) to it (a test guards this), and never add a route that takes a path.
 - No outbound network calls, no login, no tokens, no telemetry.
-- This repo becomes public at the first public release: never commit a real player file, player or guild ids, tokens or signing keys. Signing keys live in GitHub secrets only.
+- This repo is public: never commit a real player file, player or guild ids, tokens or signing keys. Signing keys live in GitHub secrets only.
 
 ## Layout
 

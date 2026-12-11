@@ -1,5 +1,5 @@
-//! The files Link may serve. Everything else in the game folder is off limits, the credentials file
-//! above all.
+//! The files Link may serve: a closed list. Routes resolve only to its entries, never to a path from
+//! the request, so everything else in the game folder (the credentials file above all) is unreachable.
 
 use std::fs;
 use std::io;
@@ -9,9 +9,6 @@ use std::time::SystemTime;
 use sha2::{Digest, Sha256};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-
-/// The game's credentials file (user id, client secret). Link must never read it.
-pub const DENIED_FILE: &str = "live-loki_user_data.json";
 
 /// A file on the allowlist.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,17 +43,9 @@ impl AllowedFile {
     }
 }
 
-/// The path of an allowed file inside `game_dir`. Refuses the credentials file even if it were ever
-/// added to the allowlist by mistake.
-pub fn allowed_path(game_dir: &Path, file: AllowedFile) -> io::Result<PathBuf> {
-    let name = file.file_name();
-    if name.eq_ignore_ascii_case(DENIED_FILE) {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "the credentials file is never read",
-        ));
-    }
-    Ok(game_dir.join(name))
+/// The path of an allowed file inside `game_dir`.
+pub fn allowed_path(game_dir: &Path, file: AllowedFile) -> PathBuf {
+    game_dir.join(file.file_name())
 }
 
 /// What `/v1/status` reports about a file.
@@ -76,7 +65,7 @@ pub struct FileContents {
 
 /// Reads an allowed file. `Ok(None)` when it does not exist.
 pub fn read_allowed(game_dir: &Path, file: AllowedFile) -> io::Result<Option<FileContents>> {
-    let path = allowed_path(game_dir, file)?;
+    let path = allowed_path(game_dir, file);
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -106,10 +95,13 @@ fn format_time(time: SystemTime) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Guards the allowlist itself: the game's credentials file must never be added to it.
     #[test]
     fn no_allowed_file_is_the_credentials_file() {
         for file in AllowedFile::all() {
-            assert!(!file.file_name().eq_ignore_ascii_case(DENIED_FILE));
+            assert!(!file
+                .file_name()
+                .eq_ignore_ascii_case("live-loki_user_data.json"));
             assert!(AllowedFile::from_slug(file.slug()).is_some());
         }
     }
@@ -117,7 +109,7 @@ mod tests {
     #[test]
     fn unknown_slugs_are_not_allowed() {
         assert_eq!(AllowedFile::from_slug("live-loki-user-data"), None);
-        assert_eq!(AllowedFile::from_slug(DENIED_FILE), None);
+        assert_eq!(AllowedFile::from_slug("live-loki_user_data.json"), None);
         assert_eq!(AllowedFile::from_slug("../user_progression.json"), None);
     }
 
