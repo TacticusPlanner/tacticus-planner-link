@@ -55,12 +55,14 @@ impl Language {
 pub struct Texts {
     pub open_planner: &'static str,
     pub start_with_windows: &'static str,
+    pub check_for_updates: &'static str,
     pub uninstall: &'static str,
     pub quit: &'static str,
     pub game_not_found: &'static str,
     game_file_found_at: &'static str,
     game_file_found: &'static str,
     could_not_start: &'static str,
+    version: &'static str,
     pub first_run_title: &'static str,
     pub first_run_body: &'static str,
     /// The notice when the player starts Link themselves after the first run, or starts it again
@@ -79,6 +81,11 @@ impl Texts {
                 .replace("{port}", &port.to_string()),
             None => self.game_file_found.replace("{port}", &port.to_string()),
         }
+    }
+
+    /// The tray menu's read-only version line.
+    pub fn version(&self, version: &str) -> String {
+        self.version.replace("{version}", version)
     }
 
     /// The tray menu's status line when the endpoint could not start.
@@ -110,12 +117,14 @@ pub fn local_time_label_now(rfc3339: &str) -> Option<String> {
 static EN: Texts = Texts {
     open_planner: "Open Tacticus Planner",
     start_with_windows: "Start with Windows",
+    check_for_updates: "Check for updates",
     uninstall: "Uninstall",
     quit: "Quit",
     game_not_found: "Tacticus not found on this PC",
     game_file_found_at: "Game file saved: {when} · port {port}",
     game_file_found: "Game file found · port {port}",
     could_not_start: "Link could not start: {error}",
+    version: "Version {version}",
     first_run_title: "Tacticus Planner Link is running",
     first_run_body: "It lives in the system tray and will start with Windows, so Tacticus Planner \
 can find it when you sync. To turn that off, right-click the tray icon and untick Start with Windows.",
@@ -125,12 +134,14 @@ can find it when you sync. To turn that off, right-click the tray icon and untic
 static DE: Texts = Texts {
     open_planner: "Tacticus Planner öffnen",
     start_with_windows: "Mit Windows starten",
+    check_for_updates: "Nach Updates suchen",
     uninstall: "Deinstallieren",
     quit: "Beenden",
     game_not_found: "Tacticus wurde auf diesem PC nicht gefunden",
     game_file_found_at: "Spieldatei gespeichert: {when} · Port {port}",
     game_file_found: "Spieldatei gefunden · Port {port}",
     could_not_start: "Link konnte nicht starten: {error}",
+    version: "Version {version}",
     first_run_title: "Tacticus Planner Link läuft",
     first_run_body: "Link sitzt im Infobereich der Taskleiste und startet mit Windows, damit \
 Tacticus Planner es beim Synchronisieren findet. Zum Abschalten klicke mit der rechten Maustaste auf \
@@ -141,12 +152,14 @@ das Symbol und entferne den Haken bei Mit Windows starten.",
 static FR: Texts = Texts {
     open_planner: "Ouvrir Tacticus Planner",
     start_with_windows: "Lancer avec Windows",
+    check_for_updates: "Rechercher des mises à jour",
     uninstall: "Désinstaller",
     quit: "Quitter",
     game_not_found: "Tacticus est introuvable sur ce PC",
     game_file_found_at: "Fichier du jeu enregistré : {when} · port {port}",
     game_file_found: "Fichier du jeu trouvé · port {port}",
     could_not_start: "Link n'a pas pu démarrer : {error}",
+    version: "Version {version}",
     first_run_title: "Tacticus Planner Link est lancé",
     first_run_body: "Link se trouve dans la zone de notification et se lancera avec Windows, pour \
 que Tacticus Planner le trouve quand tu synchronises. Pour désactiver cela, fais un clic droit sur \
@@ -157,12 +170,14 @@ l'icône et décoche Lancer avec Windows.",
 static ES: Texts = Texts {
     open_planner: "Abrir Tacticus Planner",
     start_with_windows: "Iniciar con Windows",
+    check_for_updates: "Buscar actualizaciones",
     uninstall: "Desinstalar",
     quit: "Salir",
     game_not_found: "No se encontró Tacticus en este PC",
     game_file_found_at: "Archivo del juego guardado: {when} · puerto {port}",
     game_file_found: "Archivo del juego encontrado · puerto {port}",
     could_not_start: "Link no pudo iniciarse: {error}",
+    version: "Versión {version}",
     first_run_title: "Tacticus Planner Link se está ejecutando",
     first_run_body: "Link está en la bandeja del sistema y se iniciará con Windows, para que \
 Tacticus Planner lo encuentre cuando sincronices. Para desactivarlo, haz clic derecho en el icono y \
@@ -249,6 +264,7 @@ mod tests {
             for text in [
                 texts.open_planner,
                 texts.start_with_windows,
+                texts.check_for_updates,
                 texts.uninstall,
                 texts.quit,
                 texts.game_not_found,
@@ -262,6 +278,11 @@ mod tests {
             assert!(texts.game_file_found_at.contains("{port}"), "{language:?}");
             assert!(texts.game_file_found.contains("{port}"), "{language:?}");
             assert!(texts.could_not_start.contains("{error}"), "{language:?}");
+            assert_eq!(
+                texts.version("0.1.1").matches("0.1.1").count(),
+                1,
+                "{language:?}"
+            );
             // The notice names the menu item, so the two must match.
             assert!(
                 texts.first_run_body.contains(texts.start_with_windows),

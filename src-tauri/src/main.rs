@@ -21,6 +21,9 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 const PLANNER_URL: &str = "https://new.tacticusplanner.app";
+/// Link never calls the internet itself: "Check for updates" opens the newest release in the browser.
+const RELEASES_URL: &str =
+    "https://github.com/TacticusPlanner/tacticus-planner-link/releases/latest";
 const FIRST_RUN_MARKER: &str = "first-run-done";
 /// The tray icon: the Tacticus Planner badge without its lettering, which reads better at 16 px.
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray.png");
@@ -68,7 +71,16 @@ fn main() {
             app.manage(Endpoint(Mutex::new(started.ok())));
 
             let status_item = MenuItem::with_id(app, "status", status, false, None::<&str>)?;
+            let version_item = MenuItem::with_id(
+                app,
+                "version",
+                texts.version(link_core::LINK_VERSION),
+                false,
+                None::<&str>,
+            )?;
             let open_item = MenuItem::with_id(app, "open", texts.open_planner, true, None::<&str>)?;
+            let updates_item =
+                MenuItem::with_id(app, "updates", texts.check_for_updates, true, None::<&str>)?;
             let autostart_enabled = handle.autolaunch().is_enabled().unwrap_or(false);
             let autostart_item = CheckMenuItem::with_id(
                 app,
@@ -82,7 +94,14 @@ fn main() {
             let separator = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
-                &[&status_item, &separator, &open_item, &autostart_item],
+                &[
+                    &status_item,
+                    &version_item,
+                    &separator,
+                    &open_item,
+                    &updates_item,
+                    &autostart_item,
+                ],
             )?;
             // Only an installed Link has an uninstaller next to it (not `cargo run`).
             let uninstaller = uninstaller_path();
@@ -114,6 +133,9 @@ fn main() {
                 .on_menu_event(move |app, event| match event.id().as_ref() {
                     "open" => {
                         let _ = app.opener().open_url(PLANNER_URL, None::<&str>);
+                    }
+                    "updates" => {
+                        let _ = app.opener().open_url(RELEASES_URL, None::<&str>);
                     }
                     "autostart" => {
                         let launcher = app.autolaunch();

@@ -16,6 +16,10 @@ Link starts with Windows by default, so the Planner can find it whenever you syn
 
 Link and its installer speak English, German, French and Spanish, following your Windows display language (English for any other).
 
+## Update
+
+Link doesn't update itself and never goes online on its own. The tray menu shows the version you have; **Check for updates** opens the latest release in your browser. To update, download that installer and run it over the old version: your settings stay. The Planner's Link dialog also says when a newer Link is out.
+
 ## Uninstall
 
 Right-click the tray icon and choose **Uninstall**. Or open Windows **Settings → Apps → Installed apps**, find **Tacticus Planner Link** and choose **Uninstall**. Either way also removes the start-with-Windows entry.
