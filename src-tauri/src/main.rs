@@ -10,11 +10,12 @@ use link_core::files::{self, AllowedFile};
 use link_core::server::{self, RunningServer, ServerConfig};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_opener::OpenerExt;
 
 const PLANNER_URL: &str = "https://new.tacticusplanner.app";
+const FIRST_RUN_MARKER: &str = "first-run-done";
 
 /// Keeps the endpoint alive for the app's lifetime.
 struct Endpoint(#[allow(dead_code)] Mutex<Option<RunningServer>>);
@@ -29,6 +30,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
+            enable_autostart_on_first_run(&handle);
 
             let game_dir = link_core::paths::game_data_dir();
             let started = server::start(ServerConfig::new(game_dir.clone()));
@@ -41,7 +43,6 @@ fn main() {
             let status_item = MenuItem::with_id(app, "status", status, false, None::<&str>)?;
             let open_item =
                 MenuItem::with_id(app, "open", "Open Tacticus Planner", true, None::<&str>)?;
-            // Start with Windows is opt-in: off until the player ticks it here.
             let autostart_enabled = handle.autolaunch().is_enabled().unwrap_or(false);
             let autostart_item = CheckMenuItem::with_id(
                 app,
@@ -103,6 +104,21 @@ fn main() {
                 }
             }
         });
+}
+
+/// Start with Windows is on by default: enable it once, on the first run, and respect the player's
+/// choice afterwards.
+fn enable_autostart_on_first_run(app: &AppHandle) {
+    let Ok(dir) = app.path().app_data_dir() else {
+        return;
+    };
+    let marker = dir.join(FIRST_RUN_MARKER);
+    if marker.exists() {
+        return;
+    }
+    let _ = app.autolaunch().enable();
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(marker, b"");
 }
 
 fn status_line(game_dir: Option<&Path>, port: u16) -> String {
