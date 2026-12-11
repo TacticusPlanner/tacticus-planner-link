@@ -1,0 +1,35 @@
+# AGENTS
+
+Tacticus Planner Link is a Windows tray helper that serves the game's local `user_progression.json` to the Tacticus Planner web app over `127.0.0.1`. Design record: `tacticus-planner-docs` `product/features/tacticus-planner-link.md` and ADR 0012. The web app (in `tacticus-planner-apps`, change `link-sync`) parses the file and uploads it; Link only serves it.
+
+## Hard rules
+
+- Link serves only the files in the `files::AllowedFile` allowlist, and routes map to its entries, never to a path from the request. Never add `live-loki_user_data.json` (the game's credentials) to it (a test guards this), and never add a route that takes a path.
+- No outbound network calls, no login, no tokens, no telemetry.
+- This repo is public: never commit a real player file, player or guild ids, tokens or signing keys. Signing keys live in GitHub secrets only.
+
+## Layout
+
+- `crates/link-core`: game folder resolver (`paths`), file allowlist (`files`), the endpoint (`server`: 127.0.0.1 only, Origin allowlist, Host check, CORS and Private Network Access preflight). Pure Rust, tested on every OS.
+- `src-tauri`: the Tauri v2 tray app (no window): single instance, start with Windows on by default (first run), Open Tacticus Planner, Quit. Builds on Windows only (needs the Windows webview); the per-user NSIS installer comes from `tauri build`.
+
+## Commands
+
+```bash
+cargo test -p link-core                       # core tests (any OS)
+cargo clippy -p link-core --all-targets -- -D warnings
+cargo fmt --all
+npx @tauri-apps/cli@^2 build --bundles nsis   # Windows only: installer in target/release/bundle/nsis
+TP_LINK_GAME_DIR=/path/to/folder cargo run -p tacticus-planner-link   # Windows: serve a test folder
+```
+
+## Endpoint
+
+Ports 47823, then 47824, 47825. Origins: `https://new.tacticusplanner.app`, `https://staging.tacticusplanner.app`, `http://localhost:5173`.
+
+- `GET /v1/status` → `{ linkVersion, gameFolderFound, userProgression: { modifiedAt, size, sha256 } | null }`
+- `GET /v1/files/user-progression` → the file as is, with `X-File-Modified-At` and `X-Link-Version`; 404 when missing.
+
+## Releasing
+
+Bump `version` in `src-tauri/tauri.conf.json` and `Cargo.toml`, merge, then push tag `v<version>`; the Release workflow publishes the installer. Unsigned during the beta.

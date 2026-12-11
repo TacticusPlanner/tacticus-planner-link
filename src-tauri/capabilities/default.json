@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Link has no window and no web content, so it grants no commands.",
+  "windows": [],
+  "permissions": []
+}
