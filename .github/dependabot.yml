@@ -1,0 +1,50 @@
+# Dependabot version updates. Security alerts and security updates are repo settings
+# (Settings → Advanced Security), not configured here.
+version: 2
+updates:
+  # Cargo workspace: the root Cargo.lock covers link-core and the tray app.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Kyiv
+    # Waits before offering a new release; security updates ignore the cooldown.
+    cooldown:
+      semver-patch-days: 3
+      semver-minor-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build(deps)
+    groups:
+      # Tauri and its plugins release together and must stay on matching versions.
+      tauri:
+        patterns:
+          - tauri
+          - tauri-build
+          - "tauri-plugin-*"
+      # Everything else in one PR: the dependency list is short.
+      rust-deps:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - tauri
+          - tauri-build
+          - "tauri-plugin-*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns:
+          - "*"
