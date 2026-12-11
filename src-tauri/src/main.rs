@@ -26,24 +26,37 @@ const FIRST_RUN_MARKER: &str = "first-run-done";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray.png");
 /// How often the status line rereads the game file's write time.
 const STATUS_REFRESH: Duration = Duration::from_secs(30);
+/// Added to the Windows startup entry, so Link can tell a start with Windows from the player's own.
+const AUTOSTART_ARG: &str = "--autostart";
 
 /// Keeps the endpoint alive for the app's lifetime.
 struct Endpoint(#[allow(dead_code)] Mutex<Option<RunningServer>>);
 
 fn main() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
+        // Starting Link again while it runs: say where it is, since nothing else shows.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_running_notice(app, system_texts());
+        }))
+        // The Windows startup entry passes AUTOSTART_ARG, so a start with Windows stays quiet.
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![AUTOSTART_ARG]),
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            // Follows the Windows display language (en, de, fr, es), else English.
-            let texts = Language::from_locales(sys_locale::get_locales()).texts();
-            enable_autostart_on_first_run(&handle, texts);
+            let texts = system_texts();
+            let first_run = enable_autostart_on_first_run(&handle, texts);
+            let started_by_windows = std::env::args().any(|arg| arg == AUTOSTART_ARG);
+            if !first_run && !started_by_windows {
+                show_running_notice(&handle, texts);
+            }
+            // Links installed before AUTOSTART_ARG have a startup entry without it: rewrite it.
+            if handle.autolaunch().is_enabled().unwrap_or(false) {
+                let _ = handle.autolaunch().enable();
+            }
 
             let game_dir = link_core::paths::game_data_dir();
             let started = server::start(ServerConfig::new(game_dir.clone()));
@@ -150,13 +163,14 @@ fn main() {
 /// Start with Windows is on by default: enable it once, on the first run, and respect the player's
 /// choice afterwards. The first run says so in a Windows notification, because the app changes the
 /// player's startup settings (SignPath Foundation: "announce system changes").
-fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) {
+/// Returns whether this was the first run.
+fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) -> bool {
     let Ok(dir) = app.path().app_data_dir() else {
-        return;
+        return false;
     };
     let marker = dir.join(FIRST_RUN_MARKER);
     if marker.exists() {
-        return;
+        return false;
     }
     let _ = app
         .notification()
@@ -167,6 +181,22 @@ fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) {
     let _ = app.autolaunch().enable();
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(marker, b"");
+    true
+}
+
+/// Follows the Windows display language (en, de, fr, es), else English.
+fn system_texts() -> &'static Texts {
+    Language::from_locales(sys_locale::get_locales()).texts()
+}
+
+/// Link has no window: when the player starts it themselves, a notification says where it is.
+fn show_running_notice(app: &AppHandle, texts: &Texts) {
+    let _ = app
+        .notification()
+        .builder()
+        .title(texts.first_run_title)
+        .body(texts.running_body)
+        .show();
 }
 
 /// The NSIS uninstaller next to the installed exe, if there is one.
