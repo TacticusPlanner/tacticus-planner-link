@@ -73,6 +73,8 @@ fn serves_the_progress_file_to_the_planner() {
     assert!(response.contains(r#"{"player":{}}"#));
     assert!(response.contains(&format!("Access-Control-Allow-Origin: {ORIGIN}")));
     assert!(response.contains("X-File-Modified-At:"));
+    // A cross-origin page can read these headers only when they are exposed.
+    assert!(response.contains("Access-Control-Expose-Headers: X-File-Modified-At, X-Link-Version"));
     server.stop();
 }
 
