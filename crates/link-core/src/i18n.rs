@@ -124,7 +124,7 @@ static EN: Texts = Texts {
     game_file_found_at: "Game file saved: {when} · port {port}",
     game_file_found: "Game file found · port {port}",
     could_not_start: "Link could not start: {error}",
-    version: "Version {version}",
+    version: "Link version {version}",
     first_run_title: "Tacticus Planner Link is running",
     first_run_body: "It lives in the system tray and will start with Windows, so Tacticus Planner \
 can find it when you sync. To turn that off, right-click the tray icon and untick Start with Windows.",
@@ -141,7 +141,7 @@ static DE: Texts = Texts {
     game_file_found_at: "Spieldatei gespeichert: {when} · Port {port}",
     game_file_found: "Spieldatei gefunden · Port {port}",
     could_not_start: "Link konnte nicht starten: {error}",
-    version: "Version {version}",
+    version: "Link-Version {version}",
     first_run_title: "Tacticus Planner Link läuft",
     first_run_body: "Link sitzt im Infobereich der Taskleiste und startet mit Windows, damit \
 Tacticus Planner es beim Synchronisieren findet. Zum Abschalten klicke mit der rechten Maustaste auf \
@@ -159,7 +159,7 @@ static FR: Texts = Texts {
     game_file_found_at: "Fichier du jeu enregistré : {when} · port {port}",
     game_file_found: "Fichier du jeu trouvé · port {port}",
     could_not_start: "Link n'a pas pu démarrer : {error}",
-    version: "Version {version}",
+    version: "Version de Link {version}",
     first_run_title: "Tacticus Planner Link est lancé",
     first_run_body: "Link se trouve dans la zone de notification et se lancera avec Windows, pour \
 que Tacticus Planner le trouve quand tu synchronises. Pour désactiver cela, fais un clic droit sur \
@@ -177,7 +177,7 @@ static ES: Texts = Texts {
     game_file_found_at: "Archivo del juego guardado: {when} · puerto {port}",
     game_file_found: "Archivo del juego encontrado · puerto {port}",
     could_not_start: "Link no pudo iniciarse: {error}",
-    version: "Versión {version}",
+    version: "Versión de Link {version}",
     first_run_title: "Tacticus Planner Link se está ejecutando",
     first_run_body: "Link está en la bandeja del sistema y se iniciará con Windows, para que \
 Tacticus Planner lo encuentre cuando sincronices. Para desactivarlo, haz clic derecho en el icono y \
