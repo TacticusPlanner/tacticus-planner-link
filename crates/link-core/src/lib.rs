@@ -4,6 +4,7 @@
 //! Link never reads the game's credentials file and never calls any server; see `files` and `server`.
 
 pub mod files;
+pub mod game_version;
 pub mod i18n;
 pub mod paths;
 pub mod server;
