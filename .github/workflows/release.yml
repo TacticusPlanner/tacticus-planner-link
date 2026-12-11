@@ -3,7 +3,7 @@ name: Release
 # Cuts and ships a release, like the apps and api Release workflows: run it from main (Actions tab,
 # Run workflow) and pick patch, minor or major. It tags the commit as the next vX.Y.Z, builds the
 # Windows installer with that version, and publishes a GitHub Release with the installer and
-# generated notes. Nobody pushes tags by hand. Unsigned during the beta; code signing is added
+# player-facing notes (scripts/release/release-notes.mjs: feat/fix commits plus how to install). Nobody pushes tags by hand. Unsigned during the beta; code signing is added
 # before the public release.
 on:
   workflow_dispatch:
@@ -81,6 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
+          fetch-depth: 0
       # rustup ships on the hosted runners, so CI needs no third-party actions.
       - name: Install Rust
         run: |
@@ -112,7 +113,7 @@ jobs:
           SHA: ${{ needs.tag.outputs.sha }}
         run: |
           $installer = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
-          $notes = @("--generate-notes")
-          if ($env:PREVIOUS) { $notes += @("--notes-start-tag", $env:PREVIOUS) }
-          gh release create $env:TAG $installer.FullName --verify-tag --title "Tacticus Planner Link $env:TAG" @notes
+          node scripts/release/release-notes.mjs | Out-File -Encoding utf8 release-notes.md
+          if ($LASTEXITCODE) { throw "Writing the release notes failed" }
+          gh release create $env:TAG $installer.FullName --verify-tag --title "Tacticus Planner Link $env:TAG" --notes-file release-notes.md
           "Released [$env:TAG]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$env:TAG) from ``$env:SHA``." >> $env:GITHUB_STEP_SUMMARY
