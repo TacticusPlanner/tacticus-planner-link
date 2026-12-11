@@ -1,6 +1,6 @@
 //! The installed game's version, for the tray menu only (never served).
 //!
-//! The game queues its analytics events in `ct.json` (one JSON object per line), and each event
+//! The game queues its analytics events in `ct.json` (JSON objects one after another), and each event
 //! carries `event.clientVersion`, such as `1.44.648.3152`. Link reads only that field. The queue can
 //! be empty right after the game sends it, so the version is not always there.
 
@@ -37,11 +37,14 @@ pub fn game_version(game_dir: &Path) -> Option<String> {
 }
 
 fn version_from_queue(text: &str) -> Option<String> {
-    text.lines().rev().find_map(|line| {
-        let event: QueuedEvent = serde_json::from_str(line.trim()).ok()?;
-        let version = event.event?.client_version?;
-        is_version(&version).then_some(version)
-    })
+    // Events are concatenated JSON objects, one per line or pretty-printed: stream them and keep
+    // the newest valid version. A broken event ends the stream; what came before still counts.
+    serde_json::Deserializer::from_str(text)
+        .into_iter::<QueuedEvent>()
+        .map_while(Result::ok)
+        .filter_map(|event| event.event?.client_version)
+        .filter(|version| is_version(version))
+        .last()
 }
 
 /// Digits separated by single dots, like `1.44.648.3152`.
@@ -77,8 +80,23 @@ mod tests {
             r#"{"type":"B","event":{"clientVersion":"<b>hi</b>"}}"#,
             "\n",
             r#"{"type":"C","event":{}}"#,
+            "\n"
+        );
+        assert_eq!(version_from_queue(queue).as_deref(), Some("1.44.648.3152"));
+    }
+
+    #[test]
+    fn reads_pretty_printed_events_with_crlf() {
+        let queue = "{\r\n    \"type\": \"AppGotFocus\",\r\n    \"event\": {\r\n        \"clientVersion\": \"1.44.647.3001\"\r\n    }\r\n}\r\n{\r\n    \"type\": \"AppQuit\",\r\n    \"event\": {\r\n        \"clientVersion\": \"1.44.648.3152\",\r\n        \"data\": {\r\n            \"duration\": 30\r\n        }\r\n    }\r\n}\r\n";
+        assert_eq!(version_from_queue(queue).as_deref(), Some("1.44.648.3152"));
+    }
+
+    #[test]
+    fn keeps_the_versions_before_a_broken_event() {
+        let queue = concat!(
+            r#"{"event":{"clientVersion":"1.44.648.3152"}}"#,
             "\n",
-            "not json\n"
+            r#"{"event":{"clientVer"#
         );
         assert_eq!(version_from_queue(queue).as_deref(), Some("1.44.648.3152"));
     }
