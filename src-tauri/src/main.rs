@@ -12,10 +12,14 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 const PLANNER_URL: &str = "https://new.tacticusplanner.app";
 const FIRST_RUN_MARKER: &str = "first-run-done";
+const FIRST_RUN_NOTICE: &str = "It lives in the system tray and will start with Windows, so Tacticus \
+Planner can find it when you sync. To turn that off, right-click the tray icon and untick Start with \
+Windows.";
 
 /// Keeps the endpoint alive for the app's lifetime.
 struct Endpoint(#[allow(dead_code)] Mutex<Option<RunningServer>>);
@@ -27,6 +31,7 @@ fn main() {
             MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -107,7 +112,8 @@ fn main() {
 }
 
 /// Start with Windows is on by default: enable it once, on the first run, and respect the player's
-/// choice afterwards.
+/// choice afterwards. The first run says so in a Windows notification, because the app changes the
+/// player's startup settings (SignPath Foundation: "announce system changes").
 fn enable_autostart_on_first_run(app: &AppHandle) {
     let Ok(dir) = app.path().app_data_dir() else {
         return;
@@ -116,6 +122,12 @@ fn enable_autostart_on_first_run(app: &AppHandle) {
     if marker.exists() {
         return;
     }
+    let _ = app
+        .notification()
+        .builder()
+        .title("Tacticus Planner Link is running")
+        .body(FIRST_RUN_NOTICE)
+        .show();
     let _ = app.autolaunch().enable();
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(marker, b"");
