@@ -3,6 +3,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod store_package;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -13,6 +15,7 @@ use link_core::files::{self, AllowedFile};
 use link_core::game_version;
 use link_core::i18n::{self, Language, Texts};
 use link_core::server::{self, RunningServer, ServerConfig};
+use store_package::StorePackage;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -22,7 +25,8 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 const PLANNER_URL: &str = "https://new.tacticusplanner.app";
-/// Link never calls the internet itself: "Check for updates" opens the newest release in the browser.
+/// Link never calls the internet itself: "Check for updates" opens the newest release in the browser
+/// (the Store version opens the Store's updates page).
 const RELEASES_URL: &str =
     "https://github.com/TacticusPlanner/tacticus-planner-link/releases/latest";
 const FIRST_RUN_MARKER: &str = "first-run-done";
@@ -52,13 +56,17 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             let texts = system_texts();
-            let first_run = enable_autostart_on_first_run(&handle, texts);
-            let started_by_windows = std::env::args().any(|arg| arg == AUTOSTART_ARG);
+            let store = StorePackage::current();
+            let first_run = enable_autostart_on_first_run(&handle, store.as_ref(), texts);
+            let started_by_windows = match &store {
+                Some(package) => package.started_by_windows(),
+                None => std::env::args().any(|arg| arg == AUTOSTART_ARG),
+            };
             if !first_run && !started_by_windows {
                 show_running_notice(&handle, texts);
             }
             // Links installed before AUTOSTART_ARG have a startup entry without it: rewrite it.
-            if handle.autolaunch().is_enabled().unwrap_or(false) {
+            if store.is_none() && handle.autolaunch().is_enabled().unwrap_or(false) {
                 let _ = handle.autolaunch().enable();
             }
 
@@ -89,7 +97,7 @@ fn main() {
             let open_item = MenuItem::with_id(app, "open", texts.open_planner, true, None::<&str>)?;
             let updates_item =
                 MenuItem::with_id(app, "updates", texts.check_for_updates, true, None::<&str>)?;
-            let autostart_enabled = handle.autolaunch().is_enabled().unwrap_or(false);
+            let autostart_enabled = starts_with_windows(&handle, store.as_ref());
             let autostart_item = CheckMenuItem::with_id(
                 app,
                 "autostart",
@@ -112,9 +120,10 @@ fn main() {
                     &autostart_item,
                 ],
             )?;
-            // Only an installed Link has an uninstaller next to it (not `cargo run`).
+            // Only an installed Link can be uninstalled (not `cargo run`): the installer build has
+            // an uninstaller next to it, and Windows Settings removes the Store version.
             let uninstaller = uninstaller_path();
-            if uninstaller.is_some() {
+            if uninstaller.is_some() || store.is_some() {
                 menu.append(&MenuItem::with_id(
                     app,
                     "uninstall",
@@ -146,24 +155,25 @@ fn main() {
                         let _ = app.opener().open_url(PLANNER_URL, None::<&str>);
                     }
                     "updates" => {
-                        let _ = app.opener().open_url(RELEASES_URL, None::<&str>);
+                        let url = match &store {
+                            Some(_) => store_package::UPDATES_URL,
+                            None => RELEASES_URL,
+                        };
+                        let _ = app.opener().open_url(url, None::<&str>);
                     }
                     "autostart" => {
-                        let launcher = app.autolaunch();
-                        let enabled = launcher.is_enabled().unwrap_or(false);
-                        let _ = if enabled {
-                            launcher.disable()
-                        } else {
-                            launcher.enable()
-                        };
+                        let enable = !starts_with_windows(app, store.as_ref());
+                        set_starts_with_windows(app, store.as_ref(), enable);
                         let _ =
-                            autostart_toggle.set_checked(launcher.is_enabled().unwrap_or(false));
+                            autostart_toggle.set_checked(starts_with_windows(app, store.as_ref()));
                     }
                     "uninstall" => {
                         // The uninstaller asks first. Link keeps running so that a cancel
                         // leaves it in the tray; once the player confirms, the uninstaller's
                         // PREUNINSTALL hook (windows/hooks.nsh) stops Link before removing files.
-                        if let Some(path) = &uninstaller {
+                        if let Some(package) = &store {
+                            let _ = app.opener().open_url(package.settings_url(), None::<&str>);
+                        } else if let Some(path) = &uninstaller {
                             let _ = Command::new(path).spawn();
                         }
                     }
@@ -195,9 +205,13 @@ fn main() {
 
 /// Start with Windows is on by default: enable it once, on the first run, and respect the player's
 /// choice afterwards. The first run says so in a Windows notification, because the app changes the
-/// player's startup settings (SignPath Foundation: "announce system changes").
+/// player's startup settings. The Store package already declares its startup task as enabled.
 /// Returns whether this was the first run.
-fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) -> bool {
+fn enable_autostart_on_first_run(
+    app: &AppHandle,
+    store: Option<&StorePackage>,
+    texts: &Texts,
+) -> bool {
     let Ok(dir) = app.path().app_data_dir() else {
         return false;
     };
@@ -205,16 +219,41 @@ fn enable_autostart_on_first_run(app: &AppHandle, texts: &Texts) -> bool {
     if marker.exists() {
         return false;
     }
-    let _ = app
-        .notification()
-        .builder()
-        .title(texts.first_run_title)
-        .body(texts.first_run_body)
-        .show();
-    let _ = app.autolaunch().enable();
+    notify(app, texts.first_run_title, texts.first_run_body);
+    if store.is_none() {
+        let _ = app.autolaunch().enable();
+    }
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(marker, b"");
     true
+}
+
+fn starts_with_windows(app: &AppHandle, store: Option<&StorePackage>) -> bool {
+    match store {
+        Some(package) => package.starts_with_windows(),
+        None => app.autolaunch().is_enabled().unwrap_or(false),
+    }
+}
+
+fn set_starts_with_windows(app: &AppHandle, store: Option<&StorePackage>, on: bool) {
+    match store {
+        Some(package) => {
+            // Windows keeps the player's own "off": only Settings can turn it back on.
+            if !package.set_starts_with_windows(on) {
+                let _ = app
+                    .opener()
+                    .open_url(store_package::STARTUP_SETTINGS_URL, None::<&str>);
+            }
+        }
+        None => {
+            let launcher = app.autolaunch();
+            let _ = if on {
+                launcher.enable()
+            } else {
+                launcher.disable()
+            };
+        }
+    }
 }
 
 /// Follows the Windows display language (en, de, fr, es), else English.
@@ -224,12 +263,17 @@ fn system_texts() -> &'static Texts {
 
 /// Link has no window: when the player starts it themselves, a notification says where it is.
 fn show_running_notice(app: &AppHandle, texts: &Texts) {
-    let _ = app
-        .notification()
-        .builder()
-        .title(texts.first_run_title)
-        .body(texts.running_body)
-        .show();
+    notify(app, texts.first_run_title, texts.running_body);
+}
+
+/// The notification plugin names the app by its installer id, which Windows doesn't accept from a
+/// Store package.
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    if let Some(package) = StorePackage::current() {
+        let _ = package.notify(title, body);
+        return;
+    }
+    let _ = app.notification().builder().title(title).body(body).show();
 }
 
 /// The NSIS uninstaller next to the installed exe, if there is one.
