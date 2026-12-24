@@ -30,14 +30,11 @@ This program will not transfer any information to other networked systems unless
 
 Link only answers requests from Tacticus Planner pages open in your browser on the same PC, and sends the game file only after you click **Sync progress** there. What the Planner does with the file is covered by the [Tacticus Planner privacy policy](https://new.tacticusplanner.app/privacy).
 
-## Code signing policy
+## Code signing
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Releases aren't code-signed yet, so Windows shows a "Windows protected your PC" warning when you run the installer. A Microsoft Store version, signed by Microsoft, is in the works.
 
-- Committers and reviewers: [@svehera](https://github.com/svehera)
-- Approvers: [Owners](https://github.com/orgs/TacticusPlanner/people?query=role%3Aowner)
-
-Every release is built from this repository by GitHub Actions ([release workflow](.github/workflows/release.yml)), and each signing request is approved by an approver.
+Every release is built from this repository by GitHub Actions ([release workflow](.github/workflows/release.yml)).
 
 ## License
 

@@ -17,3 +17,12 @@ tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 sys-locale = "0.3"
+
+# The Microsoft Store package: startup task, notifications and package identity.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "ApplicationModel_Activation",
+    "Data_Xml_Dom",
+    "Foundation",
+    "UI_Notifications",
+] }
